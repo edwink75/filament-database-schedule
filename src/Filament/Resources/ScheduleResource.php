@@ -3,19 +3,33 @@
 namespace HusamTariq\FilamentDatabaseSchedule\Filament\Resources;
 
 use Awcodes\FilamentTableRepeater\Components\TableRepeater;
+use BackedEnum;
 use Carbon\Carbon;
-use HusamTariq\FilamentDatabaseSchedule\Filament\Resources\ScheduleResource\Pages;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
-use Filament\Forms\Form;
-use Filament\Forms\Components\Section;
-use Filament\Forms\Get;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+Use Filament\Schemas\Components\Utilities\Get;
+use Filament\Panel;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use HusamTariq\FilamentDatabaseSchedule\Enums\Status;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ActionGroup;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ScheduleArguments;
+use HusamTariq\FilamentDatabaseSchedule\Filament\Resources\ScheduleResource\Pages;
 use HusamTariq\FilamentDatabaseSchedule\Http\Services\CommandService;
 use HusamTariq\FilamentDatabaseSchedule\Rules\Corn;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,11 +37,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Repeater;
 
 class ScheduleResource extends Resource
 {
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rectangle-stack';
 
     public static Collection $commands;
 
@@ -57,12 +76,15 @@ class ScheduleResource extends Resource
         return __('filament-database-schedule::schedule.resource.navigation');
     }
 
-    public static function getSlug(): string
+
+
+    public static function getSlug(?Panel $panel = null): string
     {
         return config('filament-database-schedule.route_slug');
     }
 
-    public static function form(Form $form): Form
+
+    public static function form(Schema $form): Schema
     {
         static::$commands = CommandService::get();
         return $form
@@ -81,25 +103,25 @@ class ScheduleResource extends Resource
                             $set('params', static::$commands->firstWhere('name', $state)['arguments'] ?? []);
                             $set('options_with_value', static::$commands->firstWhere('name', $state)['options']["withValue"] ?? []);
                         }),
-                    Forms\Components\TextInput::make('command_custom')
+                    TextInput::make('command_custom')
                         ->placeholder(__('filament-database-schedule::schedule.messages.custom-command-here'))
                         ->label(__('filament-database-schedule::schedule.messages.custom'))
                         ->required()
                         ->visible(fn($get) => $get('command') === 'custom' && config('filament-database-schedule.commands.enable_custom')),
-                    TableRepeater::make('params')->label(__('filament-database-schedule::schedule.fields.arguments'))
+                    Repeater::make('params')->label(__('filament-database-schedule::schedule.fields.arguments'))
                         ->schema([
                             Forms\Components\TextInput::make('value')->label(fn($get) => ucfirst($get('name')))->required(fn($get) => $get('required')),
                             Forms\Components\Hidden::make('name'),
                         ])->addable(false)->withoutHeader()->deletable(false)->reorderable(false)
                         ->columnSpan('full')->visible(fn($get) => !empty(static::$commands->firstWhere('name', $get('command'))['arguments'])),
-                    TableRepeater::make('options_with_value')->label(__('filament-database-schedule::schedule.fields.options_with_value'))
+                    Repeater::make('options_with_value')->label(__('filament-database-schedule::schedule.fields.options_with_value'))
                         ->schema([
                             Forms\Components\TextInput::make('value')->label(fn($get) => ucfirst($get('name')))->required(fn($get) => $get('required')),
                             Forms\Components\Hidden::make('type')->default('string'),
                             Forms\Components\Hidden::make('name'),
                         ])->addable(false)->withoutHeader()->deletable(false)->reorderable(false)->default([])
                         ->columnSpan('full')->visible(fn($state) => !empty($state)),
-                    Forms\Components\CheckboxList::make('options')->label(__('filament-database-schedule::schedule.fields.options'))
+                    CheckboxList::make('options')->label(__('filament-database-schedule::schedule.fields.options'))
                         ->options(
                             fn($get) =>
                             collect(static::$commands->firstWhere('name', $get('command'))['options']['withoutValue'] ?? [])
@@ -107,24 +129,24 @@ class ScheduleResource extends Resource
                                     return [$value => $value];
                                 }),
                         )->columns(3)->columnSpanFull()->visible(fn(Forms\Components\CheckboxList $component) => !empty($component->getOptions())),
-                    Forms\Components\TextInput::make('expression')
+                    TextInput::make('expression')
                         ->placeholder('* * * * *')
                         ->rules([new Corn()])
                         ->label(__('filament-database-schedule::schedule.fields.expression'))
                         ->required()->helperText(fn() => config('filament-database-schedule.tool-help-cron-expression.enable') ? new HtmlString(" <a href='" . config('filament-database-schedule.tool-help-cron-expression.url') . "' target='_blank'>" . __('filament-database-schedule::schedule.messages.help-cron-expression') . " </a>") : null),
-                    Forms\Components\TagsInput::make('environments')
+                    TagsInput::make('environments')
                         ->placeholder(null)
                         ->label(__('filament-database-schedule::schedule.fields.environments')),
-                    Forms\Components\TextInput::make('log_filename')
+                    TextInput::make('log_filename')
                         ->label(__('filament-database-schedule::schedule.fields.log_filename'))
                         ->helperText(__('filament-database-schedule::schedule.messages.help-log-filename')),
-                    Forms\Components\TextInput::make('webhook_before')
+                    TextInput::make('webhook_before')
                         ->label(__('filament-database-schedule::schedule.fields.webhook_before')),
-                    Forms\Components\TextInput::make('webhook_after')
+                    TextInput::make('webhook_after')
                         ->label(__('filament-database-schedule::schedule.fields.webhook_after')),
-                    Forms\Components\TextInput::make('email_output')
+                    TextInput::make('email_output')
                         ->label(__('filament-database-schedule::schedule.fields.email_output')),
-                    Forms\Components\Section::make('History')
+                    Section::make('History')
                         ->label(__('filament-database-schedule::schedule.button.history'))
                         ->columns(2)
                         ->schema([
@@ -149,9 +171,9 @@ class ScheduleResource extends Resource
                         ->label(__('filament-database-schedule::schedule.fields.search_words'))
                         ->helperText(__('filament-database-schedule::schedule.fields.search_words_helptext'))
                         ->reactive()
-                        ->rows(function(Get $get): int {
+                        ->rows(function (Get $get): int {
                             $rows = count(explode("\n", $get("search_words")));
-                            return $rows < 3 ? 3 : $rows; 
+                            return $rows < 3 ? 3 : $rows;
                         })
                         ->hidden(fn($get) => !$get('sendmail_search_words')),
                     Forms\Components\Toggle::make('sendmail_success')
@@ -192,7 +214,7 @@ class ScheduleResource extends Resource
                     ->dateTime()->wrap()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')->getStateUsing(fn($record) => $record->created_at == $record->updated_at ? __('filament-database-schedule::schedule.fields.never') : $record->updated_at)
                     ->wrap()->formatStateUsing(static function (Column $column, $state): ?string {
-                        $format ??= Table::$defaultDateTimeDisplayFormat;
+                        $format ??= "Y-m-d H:i";
 
                         if (blank($state) || $state == __('filament-database-schedule::schedule.fields.never')) {
                             return $state;
@@ -208,13 +230,13 @@ class ScheduleResource extends Resource
             ->filters([
                 Tables\Filters\TrashedFilter::make()
             ])
-            ->actions([
+            ->recordActions([
                 ActionGroup::make([
-                    Tables\Actions\EditAction::make()->hidden(fn($record) => $record->trashed())->tooltip(__('filament-actions::edit.single.label')),
-                    Tables\Actions\RestoreAction::make()->tooltip(__('filament-actions::restore.single.label')),
-                    Tables\Actions\DeleteAction::make()->tooltip(__('filament-actions::delete.single.label')),
-                    Tables\Actions\ForceDeleteAction::make()->tooltip(__('filament-support::actions/force-delete.single.label')),
-                    Tables\Actions\Action::make('toggle')
+                    EditAction::make()->hidden(fn($record) => $record->trashed())->tooltip(__('filament-actions::edit.single.label')),
+                    RestoreAction::make()->tooltip(__('filament-actions::restore.single.label')),
+                    DeleteAction::make()->tooltip(__('filament-actions::delete.single.label')),
+                    ForceDeleteAction::make()->tooltip(__('filament-support::actions/force-delete.single.label')),
+                    Action::make('toggle')
                         ->disabled(fn($record) => $record->trashed())
                         ->icon(fn($record) => $record->status === Status::Active ? 'schedule-pause-fill' : 'schedule-play-fill')
                         ->color(fn($record) => $record->status === Status::Active ? 'warning' : 'success')
@@ -225,7 +247,7 @@ class ScheduleResource extends Resource
                                 $record->status = Status::Active;
                             $record->save();
                         })->tooltip(fn($record) => $record->status === Status::Active ? __('filament-database-schedule::schedule.buttons.inactivate') : __('filament-database-schedule::schedule.buttons.activate')),
-                    Tables\Actions\ViewAction::make()
+                    ViewAction::make()
                         ->icon('schedule-history')
                         ->color('gray')
                         ->tooltip(__('filament-database-schedule::schedule.buttons.history'))
@@ -234,8 +256,8 @@ class ScheduleResource extends Resource
 
             ])
             ->defaultPaginationPageOption(config('filament-database-schedule.per_page', 10) ?: config('tables.pagination.default_records_per_page'))
-            ->bulkActions([
-                Tables\Actions\DeleteBulkAction::make(),
+            ->toolbarActions([
+                DeleteBulkAction::make(),
             ])->defaultSort(config('filament-database-schedule.default_ordering'), config('filament-database-schedule.default_ordering_direction'));
     }
 

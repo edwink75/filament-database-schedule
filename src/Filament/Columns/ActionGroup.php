@@ -3,7 +3,7 @@
 namespace HusamTariq\FilamentDatabaseSchedule\Filament\Columns;
 
 use Filament\Actions\Concerns\InteractsWithRecord;
-use Filament\Tables\Actions\ActionGroup as ActionsActionGroup;
+use Filament\Actions\ActionGroup as ActionsActionGroup;
 
 class ActionGroup extends ActionsActionGroup
 {
