@@ -27,7 +27,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use HusamTariq\FilamentDatabaseSchedule\Enums\Status;
-use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ActionGroup;
+use Filament\Actions\ActionGroup;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ScheduleArguments;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Resources\ScheduleResource\Pages;
 use HusamTariq\FilamentDatabaseSchedule\Http\Services\CommandService;
