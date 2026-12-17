@@ -27,7 +27,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use HusamTariq\FilamentDatabaseSchedule\Enums\Status;
-use Filament\Actions\ActionGroup;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ScheduleArguments;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Resources\ScheduleResource\Pages;
 use HusamTariq\FilamentDatabaseSchedule\Http\Services\CommandService;
@@ -41,6 +40,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Repeater;
 
 class ScheduleResource extends Resource
@@ -96,7 +96,7 @@ class ScheduleResource extends Resource
                             config('filament-database-schedule.commands.enable_custom') ?
                                 static::$commands->pluck('full_name', 'name')->prepend(__('filament-database-schedule::schedule.messages.custom'), 'custom') : static::$commands->pluck('full_name', 'name')
                         )
-                        ->reactive()
+                        ->live()
                         ->searchable()
                         ->required()
                         ->afterStateUpdated(function ($set, $state) {
@@ -166,11 +166,11 @@ class ScheduleResource extends Resource
                     Forms\Components\Toggle::make('sendmail_search_words')
                         ->label(__('filament-database-schedule::schedule.fields.sendmail_search_words'))
                         ->default(false)
-                        ->reactive(),
+                        ->live(),
                     Forms\Components\Textarea::make('search_words')
                         ->label(__('filament-database-schedule::schedule.fields.search_words'))
                         ->helperText(__('filament-database-schedule::schedule.fields.search_words_helptext'))
-                        ->reactive()
+                        ->live()
                         ->rows(function (Get $get): int {
                             $rows = count(explode("\n", $get("search_words")));
                             return $rows < 3 ? 3 : $rows;
@@ -234,10 +234,19 @@ class ScheduleResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    EditAction::make()->hidden(fn($record) => $record->trashed())->tooltip(__('filament-actions::edit.single.label')),
-                    RestoreAction::make()->tooltip(__('filament-actions::restore.single.label')),
-                    DeleteAction::make()->tooltip(__('filament-actions::delete.single.label')),
-                    ForceDeleteAction::make()->tooltip(__('filament-support::actions/force-delete.single.label')),
+                    EditAction::make()
+                        ->hidden(fn($record) => $record->trashed())
+                        ->tooltip(__('filament-actions::edit.single.label'))
+                        ->iconButton(),
+                    RestoreAction::make()
+                        ->tooltip(__('filament-actions::restore.single.label'))
+                        ->iconButton(),
+                    DeleteAction::make()
+                        ->tooltip(__('filament-actions::delete.single.label'))
+                        ->iconButton(),
+                    ForceDeleteAction::make()
+                        ->tooltip(__('filament-support::actions/force-delete.single.label'))
+                        ->iconButton(),
                     Action::make('toggle')
                         ->disabled(fn($record) => $record->trashed())
                         ->icon(fn($record) => $record->status === Status::Active ? 'schedule-pause-fill' : 'schedule-play-fill')
@@ -248,13 +257,17 @@ class ScheduleResource extends Resource
                             else if ($record->status === Status::Inactive)
                                 $record->status = Status::Active;
                             $record->save();
-                        })->tooltip(fn($record) => $record->status === Status::Active ? __('filament-database-schedule::schedule.buttons.inactivate') : __('filament-database-schedule::schedule.buttons.activate')),
+                        })
+                        ->iconButton()
+                        ->tooltip(fn($record) => $record->status === Status::Active ? __('filament-database-schedule::schedule.buttons.inactivate') : __('filament-database-schedule::schedule.buttons.activate')),
                     ViewAction::make()
+                        ->iconButton()
                         ->icon('schedule-history')
                         ->color('gray')
                         ->tooltip(__('filament-database-schedule::schedule.buttons.history'))
                         ->visible(fn($record) => $record->histories()->count()),
                 ])
+                    ->view('filament-database-schedule::components.action-group')
 
             ])
             ->defaultPaginationPageOption(config('filament-database-schedule.per_page', 10) ?: config('tables.pagination.default_records_per_page'))
