@@ -2,7 +2,6 @@
 
 namespace HusamTariq\FilamentDatabaseSchedule\Filament\Resources;
 
-use Awcodes\FilamentTableRepeater\Components\TableRepeater;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -10,12 +9,8 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Panel;
 use Filament\Resources\Resource;
@@ -23,11 +18,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\Column;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use HusamTariq\FilamentDatabaseSchedule\Enums\Status;
-use HusamTariq\FilamentDatabaseSchedule\Filament\Columns\ScheduleArguments;
 use HusamTariq\FilamentDatabaseSchedule\Filament\Resources\ScheduleResource\Pages;
 use HusamTariq\FilamentDatabaseSchedule\Http\Services\CommandService;
 use HusamTariq\FilamentDatabaseSchedule\Rules\Corn;
@@ -203,7 +195,24 @@ class ScheduleResource extends Resource
                         return $record->command_custom;
                     return $record->command;
                 })->label(__('filament-database-schedule::schedule.fields.command'))->searchable()->sortable(),
-                ScheduleArguments::make('params')->label(__('filament-database-schedule::schedule.fields.arguments'))->searchable()->sortable(),
+                Tables\Columns\TextColumn::make('params')->label(__('filament-database-schedule::schedule.fields.arguments'))
+                    ->getStateUsing(function ($record, $component) {
+                        $tags = $record->params;
+                        if (is_array($tags)) {
+                            return collect($tags)->filter(fn($value) => !empty($value['value']))->map(fn($value, $key) => ($value['name'] ?? $key) . '=' . $value['value'])->toArray();
+                        }
+
+                        if (!($separator = $component->getSeparator())) {
+                            return [];
+                        }
+
+                        $tags = explode($separator, $tags);
+
+                        if (count($tags) === 1 && blank($tags[0])) {
+                            $tags = [];
+                        }
+                        return $tags;
+                    })->separator(",")->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('options')->label(__('filament-database-schedule::schedule.fields.options'))->searchable()->sortable()->getStateUsing(fn(Model $record) => $record->getOptions())->separator(',')->badge(),
                 Tables\Columns\TextColumn::make('expression')->label(__('filament-database-schedule::schedule.fields.expression'))->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('environments')->label(__('filament-database-schedule::schedule.fields.environments'))->separator(',')->searchable()->sortable()->badge()->toggleable(isToggledHiddenByDefault: false),
