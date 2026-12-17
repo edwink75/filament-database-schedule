@@ -16,7 +16,7 @@ use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-Use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Panel;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -112,14 +112,14 @@ class ScheduleResource extends Resource
                         ->schema([
                             Forms\Components\TextInput::make('value')->label(fn($get) => ucfirst($get('name')))->required(fn($get) => $get('required')),
                             Forms\Components\Hidden::make('name'),
-                        ])->addable(false)->withoutHeader()->deletable(false)->reorderable(false)
+                        ])->addable(false)->deletable(false)->reorderable(false)
                         ->columnSpan('full')->visible(fn($get) => !empty(static::$commands->firstWhere('name', $get('command'))['arguments'])),
                     Repeater::make('options_with_value')->label(__('filament-database-schedule::schedule.fields.options_with_value'))
                         ->schema([
                             Forms\Components\TextInput::make('value')->label(fn($get) => ucfirst($get('name')))->required(fn($get) => $get('required')),
                             Forms\Components\Hidden::make('type')->default('string'),
                             Forms\Components\Hidden::make('name'),
-                        ])->addable(false)->withoutHeader()->deletable(false)->reorderable(false)->default([])
+                        ])->addable(false)->deletable(false)->reorderable(false)->default([])
                         ->columnSpan('full')->visible(fn($state) => !empty($state)),
                     CheckboxList::make('options')->label(__('filament-database-schedule::schedule.fields.options'))
                         ->options(
@@ -147,7 +147,7 @@ class ScheduleResource extends Resource
                     TextInput::make('email_output')
                         ->label(__('filament-database-schedule::schedule.fields.email_output')),
                     Section::make('History')
-                        ->label(__('filament-database-schedule::schedule.button.history'))
+                        ->hiddenLabel()
                         ->columns(2)
                         ->schema([
                             Forms\Components\Toggle::make('log_success')
@@ -188,7 +188,9 @@ class ScheduleResource extends Resource
                         ->label(__('filament-database-schedule::schedule.fields.on_one_server')),
                     Forms\Components\Toggle::make('run_in_background')
                         ->label(__('filament-database-schedule::schedule.fields.run_in_background')),
-                ])->inlineLabel(false)
+                ])
+                    ->inlineLabel(false)
+                    ->columnSpanFull()
             ]);
     }
 
